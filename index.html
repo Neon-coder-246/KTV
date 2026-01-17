@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>K‑TV</title>
+<style>
+  body{margin:0;background:#111;color:#eee;font-family:Arial;overflow:hidden}
+  .top{background:#222;padding:10px 10px 10px 90px;display:flex;justify-content:center;gap:15px;position:relative}
+  .logo{position:absolute;left:10px;top:5px;height:60px;width:120px}
+  .logo svg{height:100%;width:100%}
+  .status{position:absolute;left:140px;top:22px;font-size:18px;color:#3aaaff;opacity:0;transition:opacity .5s}
+  .toggle{padding:10px 25px;border-radius:25px;background:#333;border:2px solid transparent;cursor:pointer;font-size:18px;user-select:none}
+  .toggle.active{background:#0d6efd}
+  .toggle.focused{border-color:yellow}
+  .settings{position:absolute;right:15px;top:10px;font-size:24px;cursor:pointer}
+  .app{display:flex;height:calc(100vh - 60px)}
+  .sidebar{width:320px;background:#181818;padding:10px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+  .item{padding:12px;background:#222;margin-bottom:6px;border-radius:6px;font-size:18px;border:2px solid transparent;cursor:pointer;user-select:none}
+  .item.focused{border-color:yellow}
+  .back-item{padding:10px;background:#202020;margin-bottom:8px;border-radius:6px;font-size:16px;border:2px solid #444;cursor:pointer;display:flex;align-items:center;gap:6px}
+  .main{flex:1;padding:10px}
+  video{width:100%;height:100%;background:#000;border-radius:10px}
+  .overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.7);display:none;justify-content:center;align-items:center;z-index:10}
+  .popup{background:#222;padding:20px;width:350px;border-radius:10px;text-align:center;position:relative}
+  input,select{width:100%;padding:10px;margin-top:10px;background:#333;border:none;color:#fff;border-radius:5px}
+  button{width:100%;padding:10px;margin-top:15px;background:#0d6efd;border:none;color:#fff;border-radius:5px;cursor:pointer}
+  #languageOverlay{z-index:20}
+  #languageOverlay .popup{width:400px}
+  .popup .close-x{
+    position:absolute;
+    top:8px;
+    left:8px;
+    font-size:28px;
+    cursor:pointer;
+    color:#fff;
+    user-select:none;
+  }
+  .popup .close-x:hover{color:#ddd}
+</style>
+</head>
+<body>
+
+<!-- FIRST-LAUNCH LANGUAGE PICKER -->
+<div class="overlay" id="languageOverlay">
+  <div class="popup">
+    <div class="close-x" onclick="closeLanguageOverlay()">✖</div>
+    <h2 id="langSelectTitle">Select your language</h2>
+    <select id="languageSelectInitial">
+      <option value="ar">Arabic</option>
+      <option value="bn">Bengali</option>
+      <option value="zh-CN">Chinese (Simplified)</option>
+      <option value="zh-TW">Chinese (Traditional)</option>
+      <option value="cs">Czech</option>
+      <option value="da">Danish</option>
+      <option value="nl">Dutch</option>
+      <option value="en" selected>English</option>
+      <option value="fi">Finnish</option>
+      <option value="fr">French</option>
+      <option value="de">German</option>
+      <option value="el">Greek</option>
+      <option value="he">Hebrew</option>
+      <option value="hi">Hindi</option>
+      <option value="hu">Hungarian</option>
+      <option value="id">Indonesian</option>
+      <option value="it">Italian</option>
+      <option value="ja">Japanese</option>
+      <option value="ko">Korean</option>
+      <option value="ms">Malay</option>
+      <option value="no">Norwegian</option>
+      <option value="pl">Polish</option>
+      <option value="pt">Portuguese</option>
+      <option value="ro">Romanian</option>
+      <option value="ru">Russian</option>
+      <option value="sk">Slovak</option>
+      <option value="es">Spanish</option>
+      <option value="sv">Swedish</option>
+      <option value="th">Thai</option>
+      <option value="tr">Turkish</option>
+      <option value="uk">Ukrainian</option>
+      <option value="vi">Vietnamese</option>
+    </select>
+    <button id="languageContinueBtn">Continue</button>
+  </div>
+</div>
+
+<div class="top">
+  <div class="logo">
+    <svg viewBox="0 0 200 120" xmlns="http://www.w3.org/2000/svg">
+      <rect x="90" y="20" width="90" height="60" rx="8" fill="#3aaaff"/>
+      <text x="135" y="60" font-size="32" fill="#000" font-family="Arial" text-anchor="middle" dominant-baseline="middle">TV</text>
+      <line x1="110" y1="20" x2="100" y2="5" stroke="#3aaaff" stroke-width="4"/>
+      <line x1="160" y1="20" x2="170" y2="5" stroke="#3aaaff" stroke-width="4"/>
+      <text x="40" y="70" font-size="70" fill="#3aaaff" font-family="Arial" font-weight="bold">K</text>
+    </svg>
+  </div>
+
+  <div class="status" id="statusMsg">Playlist Loaded</div>
+
+  <div class="toggle active" data-tab="live" id="tabLive">Live TV</div>
+  <div class="toggle" data-tab="movies" id="tabMovies">Movies</div>
+  <div class="settings" id="settingsBtn">⚙️</div>
+</div>
+
+<div class="app">
+  <div class="sidebar" id="sidebar"></div>
+  <div class="main">
+    <video id="player" controls></video>
+  </div>
+</div>
+
+<div class="overlay" id="pinOverlay">
+  <div class="popup">
+    <div class="close-x" onclick="closePopup()">✖</div>
+    <h2 id="pinTitle">Enter PIN</h2>
+    <input type="password" id="pinInput" placeholder="PIN">
+    <button id="pinSubmit">Unlock</button>
+  </div>
+</div>
+
+<div class="overlay" id="settingsOverlay">
+  <div class="popup">
+    <div class="close-x" onclick="closePopup()">✖</div>
+    <h2 id="settingsTitle">K‑TV Settings</h2>
+
+    <label style="float:left" id="playlistLabel">Playlist URL</label>
+    <input type="text" id="playlistURL" placeholder="Paste M3U URL">
+
+    <label style="float:left;margin-top:15px;" id="pinChangeLabel">Change PIN</label>
+    <input type="password" id="newPin" placeholder="New PIN">
+
+    <label style="float:left;margin-top:15px;" id="languageLabel">Language</label>
+    <select id="languageSelectSettings">
+      <option value="ar">Arabic</option>
+      <option value="bn">Bengali</option>
+      <option value="zh-CN">Chinese (Simplified)</option>
+      <option value="zh-TW">Chinese (Traditional)</option>
+      <option value="cs">Czech</option>
+      <option value="da">Danish</option>
+      <option value="nl">Dutch</option>
+      <option value="en">English</option>
+      <option value="fi">Finnish</option>
+      <option value="fr">French</option>
+      <option value="de">German</option>
+      <option value="el">Greek</option>
+      <option value="he">Hebrew</option>
+      <option value="hi">Hindi</option>
+      <option value="hu">Hungarian</option>
+      <option value="id">Indonesian</option>
+      <option value="it">Italian</option>
+      <option value="ja">Japanese</option>
+      <option value="ko">Korean</option>
+      <option value="ms">Malay</option>
+      <option value="no">Norwegian</option>
+      <option value="pl">Polish</option>
+      <option value="pt">Portuguese</option>
+      <option value="ro">Romanian</option>
+      <option value="ru">Russian</option>
+      <option value="sk">Slovak</option>
+      <option value="es">Spanish</option>
+      <option value="sv">Swedish</option>
+      <option value="th">Thai</option>
+      <option value="tr">Turkish</option>
+      <option value="uk">Ukrainian</option>
+      <option value="vi">Vietnamese</option>
+    </select>
+
+    <button id="saveSettings">Save</button>
+    <button id="closeSettings" style="background:#444;">Close</button>
+  </div>
+</div>
+
+<script>
+var liveChannels = [
+  { name:"Sample News",   url:"https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8", group:"News" },
+  { name:"Sample Sports", url:"https://test-streams.mux.dev/test_001/stream.m3u8", group:"Sports" },
+  { name:"Sample Kids",   url:"https://test-streams.mux.dev/bbb_30fps/bbb_30fps.m3u8", group:"Kids" }
+];
+var movieChannels = [
+  { name:"Sample Action Movie", url:"https://test-streams.mux.dev/bbb_30fps/bbb_30fps.m3u8", group:"Action" },
+  { name:"Sample Comedy Movie", url:"https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",     group:"Comedy" }
+];
+
+var settingsPIN = "1234";
+
+var pinOverlay = document.getElementById("pinOverlay");
+var settingsOverlay = document.getElementById("settingsOverlay");
+var pinInput = document.getElementById("pinInput");
+var sidebar = document.getElementById("sidebar");
+var player  = document.getElementById("player");
+var toggles = document.querySelectorAll(".toggle");
+var statusMsg = document.getElementById("statusMsg");
+var languageOverlay = document.getElementById("languageOverlay");
+var languageSelectInitial = document.getElementById("languageSelectInitial");
+var languageSelectSettings = document.getElementById("languageSelectSettings");
+var languageContinueBtn = document.getElementById("languageContinueBtn");
+
+var currentTab   = "live";
+var viewMode     = "groups";
+var currentGroup = "All Channels";
+var focusIndex   = 0;
+var focusMode    = "sidebar";
+var currentLanguage = "en";
+
+var translations = {
+  en:{
+    liveTV:"Live TV",
+    movies:"Movies",
+    settingsTitle:"K‑TV Settings",
+    playlistURL:"Playlist URL",
+    changePIN:"Change PIN",
+    language:"Language",
+    save:"Save",
+    close:"Close",
+    enterPIN:"Enter PIN",
+    unlock:"Unlock",
+    playlistLoaded:"Playlist Loaded",
+    selectLanguageTitle:"Select your language",
+    continue:"Continue",
+    backToGroups:"⬅ Back to Groups"
+  },
+  pl:{
+    liveTV:"Telewizja na żywo",
+    movies:"Filmy",
+    settingsTitle:"Ustawienia K‑TV",
+    playlistURL:"Adres URL playlisty",
+    changePIN:"Zmień PIN",
+    language:"Język",
+    save:"Zapisz",
+    close:"Zamknij",
+    enterPIN:"Wprowadź PIN",
+    unlock:"Odblokuj",
+    playlistLoaded:"Lista załadowana",
+    selectLanguageTitle:"Wybierz język",
+    continue:"Kontynuuj",
+    backToGroups:"⬅ Powrót do grup"
+  }
+};
+
+function getText(key){
+  var pack = translations[currentLanguage];
+  if(!pack) pack = translations["en"];
+  return pack[key] || translations["en"][key] || key;
+}
+
+function applyLanguage(){
+  var el;
+  el=document.getElementById("tabLive"); if(el) el.textContent=getText("liveTV");
+  el=document.getElementById("tabMovies"); if(el) el.textContent=getText("movies");
+  el=document.getElementById("settingsTitle"); if(el) el.textContent=getText("settingsTitle");
+  el=document.getElementById("playlistLabel"); if(el) el.textContent=getText("playlistURL");
+  el=document.getElementById("pinChangeLabel"); if(el) el.textContent=getText("changePIN");
+  el=document.getElementById("languageLabel"); if(el) el.textContent=getText("language");
+  el=document.getElementById("saveSettings"); if(el) el.textContent=getText("save");
+  el=document.getElementById("closeSettings"); if(el) el.textContent=getText("close");
+  el=document.getElementById("pinTitle"); if(el) el.textContent=getText("enterPIN");
+  el=document.getElementById("pinSubmit"); if(el) el.textContent=getText("unlock");
+  el=document.getElementById("statusMsg"); if(el) el.textContent=getText("playlistLoaded");
+  el=document.getElementById("langSelectTitle"); if(el) el.textContent=getText("selectLanguageTitle");
+  el=document.getElementById("languageContinueBtn"); if(el) el.textContent=getText("continue");
+}
+
+function showStatus(){
+  statusMsg.style.opacity=1;
+  setTimeout(function(){statusMsg.style.opacity=0;},3000);
+}
+
+function closePopup(){
+  pinOverlay.style.display="none";
+  settingsOverlay.style.display="none";
+}
+
+function closeLanguageOverlay(){
+  languageOverlay.style.display="none";
+}
+
+document.getElementById("settingsBtn").onclick=function(){
+  pinOverlay.style.display="flex";
+  pinInput.value="";
+  pinInput.focus();
+};
+
+document.getElementById("pinSubmit").onclick=function(){
+  if(pinInput.value===settingsPIN){
+    pinOverlay.style.display="none";
+    settingsOverlay.style.display="flex";
+    languageSelectSettings.value=currentLanguage;
+  }else{
+    alert("Wrong PIN");
+  }
+};
+
+document.getElementById("closeSettings").onclick=function(){
+  settingsOverlay.style.display="none";
+};
+
+function getCurrentList(){
+  return currentTab==="live"?liveChannels:movieChannels;
+}
+
+function getGroups(){
+  var list=getCurrentList();
+  var set={};
+  for(var i=0;i<list.length;i++){
+    var g=list[i].group;
+    if(g) set[g]=true;
+  }
+  var groups=["All Channels"];
+  for(var k in set) groups.push(k);
+  groups.sort();
+  return groups;
+}
+
+function getChannelsForGroup(group){
+  var list=getCurrentList();
+  if(group==="All Channels") return list;
+  var out=[];
+  for(var i=0;i<list.length;i++){
+    if(list[i].group===group) out.push(list[i]);
+  }
+  return out;
+}
+
+function renderList(){
+  sidebar.innerHTML="";
+  if(viewMode==="groups"){
+    var groups=getGroups();
+    for(var i=0;i<groups.length;i++){
+      var div=document.createElement("div");
+      div.className="item";
+      div.textContent=groups[i];
+      (function(idx,gname){
+        div.onclick=function(){
+          focusMode="sidebar";
+          focusIndex=idx;
+          updateFocus();
+          enterGroup(gname);
+        };
+      })(i,groups[i]);
+      sidebar.appendChild(div);
+    }
+  }else{
+    var back=document.createElement("div");
+    back.className="back-item";
+    back.innerHTML=getText("backToGroups");
+    back.onclick=function(){goBackToGroups();};
+    sidebar.appendChild(back);
+
+    var channels=getChannelsForGroup(currentGroup);
+    for(var j=0;j<channels.length;j++){
+      var ch=channels[j];
+      var div2=document.createElement("div");
+      div2.className="item";
+      div2.textContent=ch.name;
+      (function(idx){
+        div2.onclick=function(e){
+          focusMode="sidebar";
+          focusIndex=idx;
+          updateFocus();
+          playChannelInGroup(idx);
+          if(e.detail===2) enterFullscreen();
+        };
+      })(j);
+      sidebar.appendChild(div2);
+    }
+  }
+  updateFocus();
+}
+
+function updateFocus(){
+  var items=sidebar.querySelectorAll(".item");
+  var toggleArr=Array.prototype.slice.call(toggles);
+  for(var i=0;i<toggleArr.length;i++) toggleArr[i].classList.remove("focused");
+  for(var j=0;j<items.length;j++) items[j].classList.remove("focused");
+  if(focusMode==="top"){
+    if(toggleArr[focusIndex]) toggleArr[focusIndex].classList.add("focused");
+  }else{
+    if(items[focusIndex]) items[focusIndex].classList.add("focused");
+  }
+}
+
+function enterGroup(groupName){
+  currentGroup=groupName;
+  viewMode="channels";
+  focusIndex=0;
+  renderList();
+}
+
+function goBackToGroups(){
+  if(viewMode==="channels"){
+    viewMode="groups";
+    focusIndex=0;
+    renderList();
+  }
+}
+
+function playChannelInGroup(index){
+  var channels=getChannelsForGroup(currentGroup);
+  var item=channels[index];
+  if(!item) return;
+  player.src=item.url;
+  player.play();
+}
+
+function enterFullscreen(){
+  if(player.requestFullscreen) player.requestFullscreen();
+  else if(player.webkitRequestFullscreen) player.webkitRequestFullscreen();
+  else if(player.msRequestFullscreen) player.msRequestFullscreen();
+}
+
+function exitFullscreen(){
+  if(document.exitFullscreen) document.exitFullscreen();
+  else if(document.webkitExitFullscreen) document.webkitExitFullscreen();
+  else if(document.msExitFullscreen) document.msExitFullscreen();
+}
+
+player.ondblclick=function(){enterFullscreen();};
+
+function loadPlaylist(url){
+  fetch(url).then(function(res){return res.text();}).then(function(text){
+    var lines=text.split("\n");
+    var parsed=[];
+    var currentName="";
+    var currentURL="";
+    var currentGroupName="Other";
+    for(var i=0;i<lines.length;i++){
+      var line=lines[i].trim();
+      if(line.indexOf("#EXTINF")===0){
+        var commaIndex=line.indexOf(",");
+        currentName=line.substring(commaIndex+1).trim();
+        var m=line.match(/group-title="([^"]+)"/i);
+        currentGroupName=m?m[1]:"Other";
+      }else if(line.indexOf("http")===0){
+        currentURL=line;
+        parsed.push({name:currentName||"Channel",url:currentURL,group:currentGroupName});
+      }
+    }
+    liveChannels=parsed;
+    currentTab="live";
+    viewMode="groups";
+    currentGroup="All Channels";
+    focusIndex=0;
+    renderList();
+    showStatus();
+  }).catch(function(err){
+    alert("Failed to load playlist");
+    console.error(err);
+  });
+}
+
+var savedURL=localStorage.getItem("ktv_playlist_url");
+var savedLang=localStorage.getItem("ktv_language");
+
+if(savedLang){
+  currentLanguage=savedLang;
+  languageSelectInitial.value=savedLang;
+  languageSelectSettings.value=savedLang;
+}else{
+  languageOverlay.style.display="flex";
+}
+applyLanguage();
+
+if(savedURL){
+  document.getElementById("playlistURL").value=savedURL;
+  loadPlaylist(savedURL);
+}
+
+languageContinueBtn.onclick=function(){
+  var lang=languageSelectInitial.value;
+  currentLanguage=lang;
+  localStorage.setItem("ktv_language",lang);
+  languageOverlay.style.display="none";
+  languageSelectSettings.value=lang;
+  applyLanguage();
+};
+
+document.getElementById("saveSettings").onclick=function(){
+  var newPin=document.getElementById("newPin").value.trim();
+  var url=document.getElementById("playlistURL").value.trim();
+  var lang=languageSelectSettings.value;
+
+  if(newPin){
+    settingsPIN=newPin;
+    alert("PIN updated");
+  }
+  if(lang){
+    currentLanguage=lang;
+    localStorage.setItem("ktv_language",lang);
+    applyLanguage();
+  }
+  if(url){
+    localStorage.setItem("ktv_playlist_url",url);
+    loadPlaylist(url);
+  }else{
+    localStorage.removeItem("ktv_playlist_url");
+    alert("Playlist URL removed");
+  }
+  settingsOverlay.style.display="none";
+};
+
+document.addEventListener("keydown",function(e){
+  var key=e.key;
+  var keyLower=key.toLowerCase();
+  var items=sidebar.querySelectorAll(".item");
+  var toggleArr=Array.prototype.slice.call(toggles);
+
+  // BACK / B / 3 closes PIN or SETTINGS if open (NOT language picker)
+  if(
+    keyLower==="back" ||
+    keyLower==="browserback" ||
+    keyLower==="escape" ||
+    keyLower==="esc" ||
+    keyLower==="b" ||
+    key==="3"
+  ){
+    if(pinOverlay.style.display==="flex" || settingsOverlay.style.display==="flex"){
+      closePopup();
+      return;
+    }
+  }
+
+  if(languageOverlay.style.display==="flex"){
+    if(key==="Enter") languageContinueBtn.click();
+    return;
+  }
+
+  if(
+    keyLower==="escape" ||
+    keyLower==="esc" ||
+    keyLower==="back" ||
+    keyLower==="browserback"
+  ){
+    if(viewMode==="channels") goBackToGroups();
+    else exitFullscreen();
+    return;
+  }
+
+  switch(key){
+    case "ArrowUp":
+      if(focusMode==="sidebar"&&focusIndex>0) focusIndex--;
+      break;
+    case "ArrowDown":
+      if(focusMode==="sidebar"&&focusIndex<items.length-1) focusIndex++;
+      break;
+    case "ArrowLeft":
+      focusMode="top";
+      focusIndex=0;
+      break;
+    case "ArrowRight":
+      focusMode="sidebar";
+      focusIndex=0;
+      break;
+    case "Enter":
+      if(focusMode==="top"){
+        for(var i=0;i<toggleArr.length;i++) toggleArr[i].classList.remove("active");
+        if(toggleArr[focusIndex]){
+          toggleArr[focusIndex].classList.add("active");
+          currentTab=toggleArr[focusIndex].getAttribute("data-tab");
+        }
+        viewMode="groups";
+        currentGroup="All Channels";
+        focusIndex=0;
+        renderList();
+      }else{
+        if(viewMode==="groups"){
+          var groups=getGroups();
+          var g=groups[focusIndex];
+          if(g) enterGroup(g);
+        }else{
+          playChannelInGroup(focusIndex);
+        }
+      }
+      break;
+  }
+  updateFocus();
+});
+
+for(var i=0;i<toggles.length;i++){
+  (function(idx){
+    toggles[idx].onclick=function(){
+      for(var j=0;j<toggles.length;j++) toggles[j].classList.remove("active");
+      toggles[idx].classList.add("active");
+      currentTab=toggles[idx].getAttribute("data-tab");
+      viewMode="groups";
+      currentGroup="All Channels";
+      focusMode="sidebar";
+      focusIndex=0;
+      renderList();
+    };
+  })(i);
+}
+
+renderList();
+updateFocus();
+</script>
+
+</body>
+</html>
